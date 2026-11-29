@@ -17,7 +17,8 @@ function toast(t) {
   const el = $('#toast'); el.textContent = t; el.classList.add('ver');
   clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('ver'), 2600);
 }
-function abrirDialogo(d) { if (!d.open) d.showModal(); d.scrollTop = 0; }
+// Se borra la respuesta anterior («guardar», «borrar»): si no, cerrar con Esc o con «Atrás» la repetiría.
+function abrirDialogo(d) { if (!d.open) { d.returnValue = ''; d.showModal(); } d.scrollTop = 0; }
 
 // URL de una foto guardada (se reutiliza mientras la app está abierta).
 async function urlFoto(id) {
