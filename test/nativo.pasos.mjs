@@ -72,4 +72,24 @@ export default async ({ ir, js, clic, escribir, esperar }) => {
     g.onsuccess = () => r(JSON.stringify(g.result.map((p) => [p.nombre, (p.fotos || []).length]))); }; })`);
   if (!tras.includes('["Robot Roomba",1]')) throw new Error('Se perdió la foto elegida justo antes de guardar: ' + tras);
   if (fotosEnElSiguiente) throw new Error('La foto del ticket anterior apareció en el formulario del siguiente');
+  // El sistema borra la base de datos interna y la app se cierra a mitad de recuperarla (después de leer 1 foto),
+  // y además se pulsa «Guardar ticket» mientras se recupera. Al volver a abrirla tienen que estar todos los tickets con su foto.
+  await js("localStorage.setItem('__fotosAntesDeCerrar', '1'); true");
+  await js("new Promise(r => { const q = indexedDB.deleteDatabase('guardaticket'); q.onsuccess = q.onerror = q.onblocked = () => r(true); })");
+  await ir('');
+  await clic('#btn-nuevo');
+  await escribir('#p-nombre', 'Tostadora'); await escribir('#p-fecha', '2026-11-01');
+  await js("document.querySelector('#dlg-producto').close('guardar')");
+  await esperar(500);
+  await js("localStorage.removeItem('__fotosAntesDeCerrar'); true");
+  await ir('');
+  await esperar(1000);
+  const recuperados = await js(`new Promise((r) => { const q = indexedDB.open('guardaticket'); q.onsuccess = () => {
+    const g = q.result.transaction('productos').objectStore('productos').getAll();
+    g.onsuccess = () => r(JSON.stringify(g.result.map((p) => [p.nombre, (p.fotos || []).length]))); }; })`);
+  for (const nombre of ['Televisor LG', 'Cafetera Krups', 'Robot Roomba']) {
+    if (!recuperados.includes(`["${nombre}",1]`)) throw new Error(`Se perdió «${nombre}» al cerrarse la app a mitad de la recuperación: ${recuperados}`);
+  }
+  const fotosVisibles = await js("document.querySelectorAll('#tickets .ticket[data-id]').length - document.querySelectorAll('#tickets .sin-foto').length");
+  if (fotosVisibles < 3) throw new Error('Faltan fotos tras la recuperación: ' + recuperados);
 };

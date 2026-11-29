@@ -18,7 +18,15 @@
     },
     Filesystem: {
       async writeFile({ path, data, directory }) { localStorage.setItem(`__fs:${directory}/${path}`, data); return { uri: `file:///${directory}/${path}` }; },
-      async readFile({ path, directory }) { const v = localStorage.getItem(`__fs:${directory}/${path}`); if (v === null) throw new Error('No existe'); return { data: v }; },
+      async readFile({ path, directory }) {
+        // Simula que la app se cierra a mitad de una recuperación: tras leer N fotos, la siguiente lectura no termina nunca.
+        const quedan = localStorage.getItem('__fotosAntesDeCerrar');
+        if (quedan !== null && path.endsWith('.jpg')) {
+          if (Number(quedan) <= 0) return new Promise(() => {});
+          localStorage.setItem('__fotosAntesDeCerrar', String(Number(quedan) - 1));
+        }
+        const v = localStorage.getItem(`__fs:${directory}/${path}`); if (v === null) throw new Error('No existe'); return { data: v };
+      },
       async deleteFile({ path, directory }) { localStorage.removeItem(`__fs:${directory}/${path}`); },
     },
     Share: { async share(o) { anotar('Share', 'share', { title: o.title, files: o.files, hayTexto: !!o.text }); return {}; } },

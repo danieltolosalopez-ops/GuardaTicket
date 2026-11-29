@@ -53,7 +53,11 @@ async function espejo(almacen, obj, borrado) {
   } catch (e) { console.warn('Copia espejo', e); }
 }
 
-export async function recuperarSiHaceFalta() {
+// Mientras se recupera, guardar o borrar espera a que termine: si no, la copia espejo se reescribiría
+// solo con lo recuperado hasta ese momento y el resto se perdería.
+let recuperacion = Promise.resolve(false);
+export function recuperarSiHaceFalta() { recuperacion = recuperar(); return recuperacion; }
+async function recuperar() {
   if (!FS) return false;
   try {
     const [p, r] = await Promise.all([operar('productos', 'readonly', (st) => st.count()), operar('renovaciones', 'readonly', (st) => st.count())]);
@@ -64,6 +68,8 @@ export async function recuperarSiHaceFalta() {
     const productos = await leerJSON('productos');
     const renovaciones = await leerJSON('renovaciones');
     if (!productos.length && !renovaciones.length) return false;
+    // Primero las fotos y después todos los tickets y renovaciones de una vez: si la app se cierra a mitad,
+    // no queda ningún ticket a medias y la próxima vez que se abra se vuelve a recuperar todo.
     for (const prod of productos) {
       for (const id of prod.fotos || []) {
         try {
@@ -72,17 +78,24 @@ export async function recuperarSiHaceFalta() {
           await operar('fotos', 'readwrite', (st) => st.put({ id, blob }));
         } catch { /* foto perdida: se conserva el resto */ }
       }
-      await operar('productos', 'readwrite', (st) => st.put(prod));
     }
-    for (const ren of renovaciones) await operar('renovaciones', 'readwrite', (st) => st.put(ren));
+    const db = await abrir();
+    await new Promise((ok, ko) => {
+      const t = db.transaction(['productos', 'renovaciones'], 'readwrite');
+      for (const prod of productos) t.objectStore('productos').put(prod);
+      for (const ren of renovaciones) t.objectStore('renovaciones').put(ren);
+      t.oncomplete = ok;
+      t.onerror = () => ko(t.error);
+      t.onabort = () => ko(t.error);
+    });
     return true;
   } catch (e) { console.warn('Recuperación', e); return false; }
 }
 
 export const todos = (s) => operar(s, 'readonly', (st) => st.getAll());
 export const obtener = (s, id) => operar(s, 'readonly', (st) => st.get(id));
-export async function poner(s, obj) { const r = await operar(s, 'readwrite', (st) => st.put(obj)); await espejo(s, obj, false); return r; }
-export async function borrar(s, id) { const r = await operar(s, 'readwrite', (st) => st.delete(id)); await espejo(s, id, true); return r; }
+export async function poner(s, obj) { await recuperacion; const r = await operar(s, 'readwrite', (st) => st.put(obj)); await espejo(s, obj, false); return r; }
+export async function borrar(s, id) { await recuperacion; const r = await operar(s, 'readwrite', (st) => st.delete(id)); await espejo(s, id, true); return r; }
 
 // Pide al navegador que no borre los datos aunque falte espacio (solo web).
 export async function pedirPersistencia() {
