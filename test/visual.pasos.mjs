@@ -34,6 +34,17 @@ export default async ({ ir, js, captura, clic, escribir, esperar }) => {
   if (n !== 3) throw new Error('Esperaba 3 tickets y hay ' + n);
   const sellos = await js("[...document.querySelectorAll('#tickets .sello')].map(s => s.textContent).join('|')");
   if (sellos !== 'Termina pronto|En garantía|Caducada') throw new Error('Orden/estados inesperados: ' + sellos);
+  // Cerrar con Esc o con «Atrás» (close() sin respuesta) no guarda nada, aunque antes se guardara otro ticket.
+  await clic('#btn-nuevo');
+  await js("document.querySelector('#dlg-producto').close(); true");
+  await esperar(600);
+  if (await js("document.querySelectorAll('#tickets .ticket[data-id]').length") !== 3) throw new Error('Cancelar con Esc guardó un ticket vacío');
+  await clic('#tickets .estado-vigente'); await esperar(400);
+  await clic('[data-accion="editar"]');
+  await escribir('#p-nombre', 'Cambio cancelado');
+  await js("document.querySelector('#dlg-producto').close(); true");
+  await esperar(600);
+  if (await js("[...document.querySelectorAll('#tickets .t-producto')].some((e) => e.textContent === 'Cambio cancelado')")) throw new Error('Cancelar con Esc guardó los cambios');
   // Detalle y carta
   await clic('#tickets .estado-vigente');
   await esperar(500);
@@ -59,6 +70,11 @@ export default async ({ ir, js, captura, clic, escribir, esperar }) => {
   await captura('06-renovaciones', true);
   const total = await js("document.querySelector('.recibo .t-fuerte').textContent");
   if (!total.includes('557,38')) throw new Error('Total anual inesperado: ' + total);
+  await clic('#renovaciones [data-id]');
+  await escribir('#r-nombre', 'Cambio cancelado');
+  await js("document.querySelector('#dlg-renovacion').close(); true");
+  await esperar(500);
+  if ((await js("document.querySelector('#renovaciones').textContent")).includes('Cambio cancelado')) throw new Error('Cancelar con Esc guardó la renovación');
   await clic('[data-vista="mas"]');
   await captura('07-copia', true);
   // Persistencia tras recargar
