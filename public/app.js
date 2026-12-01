@@ -19,6 +19,11 @@ function toast(t) {
 }
 // Se borra la respuesta anterior («guardar», «borrar»): si no, cerrar con Esc o con «Atrás» la repetiría.
 function abrirDialogo(d) { if (!d.open) { d.returnValue = ''; d.showModal(); } d.scrollTop = 0; }
+// Intro (o «Ir» en el teclado del móvil) en un campo haría que el navegador pulsara el primer botón del formulario,
+// que es la X de cerrar: el formulario se cerraba sin guardar y se perdía lo escrito y la foto. Ahora Intro no hace nada.
+document.querySelectorAll('dialog form').forEach((f) => f.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+}));
 
 // URL de una foto guardada (se reutiliza mientras la app está abierta).
 async function urlFoto(id) {

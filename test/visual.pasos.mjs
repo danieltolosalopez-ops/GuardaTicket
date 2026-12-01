@@ -1,5 +1,5 @@
 // Recorrido de la app en un móvil simulado (node test/probar.mjs public test/visual.pasos.mjs /tmp/capturas).
-export default async ({ ir, js, captura, clic, escribir, esperar }) => {
+export default async ({ ir, js, captura, clic, escribir, esperar, intro }) => {
   await ir('');
   await js("indexedDB.deleteDatabase('guardaticket'); localStorage.clear(); true");
   await ir('');
@@ -19,6 +19,10 @@ export default async ({ ir, js, captura, clic, escribir, esperar }) => {
   await escribir('#p-tienda', 'Electro Pérez');
   await escribir('#p-fecha', '2025-03-12');
   await escribir('#p-precio', '449');
+  // Pulsar Intro en un campo no puede cerrar el formulario (antes lo cerraba sin guardar y se perdía todo).
+  await intro('#p-nombre'); await intro('#p-precio');
+  if (!(await js("document.querySelector('#dlg-producto').open"))) throw new Error('Pulsar Intro cerró el formulario del ticket sin guardar');
+  await js('document.activeElement.blur(); true');
   await captura('02-formulario');
   await js("document.querySelector('#dlg-producto').close('guardar')");
   await esperar(800);
@@ -60,6 +64,8 @@ export default async ({ ir, js, captura, clic, escribir, esperar }) => {
   await clic('[data-vista="renovaciones"]');
   await clic('#btn-nuevo');
   await escribir('#r-nombre', 'Seguro del coche'); await escribir('#r-fecha', '2027-01-15'); await escribir('#r-importe', '389.50');
+  await intro('#r-importe');
+  if (!(await js("document.querySelector('#dlg-renovacion').open"))) throw new Error('Pulsar Intro cerró el formulario de la renovación sin guardar');
   await js("document.querySelector('#dlg-renovacion').close('guardar')");
   await esperar(500);
   await clic('#btn-nuevo');

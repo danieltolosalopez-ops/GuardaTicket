@@ -80,6 +80,14 @@ const api = {
     await writeFile(path.join(salida, `${nombre}.png`), Buffer.from(r.result.data, 'base64'));
   },
   async clic(sel) { await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('No encuentro ' + ${JSON.stringify(sel)}); e.click(); })()`); await esperar(300); },
+  // Pulsa Intro de verdad (como el teclado) en un campo.
+  async intro(sel) {
+    await js(`document.querySelector(${JSON.stringify(sel)}).focus()`);
+    // keyDown con texto genera keydown + keypress como una tecla real (si la página cancela el keydown, no hay keypress).
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: '\r' });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+    await esperar(400);
+  },
   async escribir(sel, valor) {
     await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) throw new Error('No encuentro ' + ${JSON.stringify(sel)});
       e.value = ${JSON.stringify(valor)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
