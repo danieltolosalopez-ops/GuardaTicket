@@ -1,4 +1,9 @@
 // Recorrido de la app en un móvil simulado (node test/probar.mjs public test/visual.pasos.mjs /tmp/capturas).
+import { hoyISO, sumarMeses, fechaCorta, fechaLarga } from '../public/garantia.js';
+// Fechas relativas a hoy: así cada ticket sigue en su estado («En garantía», «Termina pronto») aunque pase el tiempo.
+const HOY = hoyISO();
+const LAVADORA = sumarMeses(HOY, -12); // le quedan 2 años
+const AURICULARES = sumarMeses(HOY, -35); // le queda ≈1 mes
 export default async ({ ir, js, captura, clic, escribir, esperar, intro }) => {
   await ir('');
   await js("indexedDB.deleteDatabase('guardaticket'); localStorage.clear(); true");
@@ -9,7 +14,7 @@ export default async ({ ir, js, captura, clic, escribir, esperar, intro }) => {
   await js(`(async () => {
     const c = document.createElement('canvas'); c.width = 600; c.height = 900; const x = c.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 900); x.fillStyle = '#333'; x.font = '40px monospace';
-    ['ELECTRO PEREZ', 'LAVADORA SERIE 6', '449,00 EUR', '12/03/2025'].forEach((t, i) => x.fillText(t, 40, 120 + i * 70));
+    ['ELECTRO PEREZ', 'LAVADORA SERIE 6', '449,00 EUR', '${fechaCorta(LAVADORA)}'].forEach((t, i) => x.fillText(t, 40, 120 + i * 70));
     const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', .9));
     const dt = new DataTransfer(); dt.items.add(new File([blob], 'ticket.jpg', { type: 'image/jpeg' }));
     const inp = document.querySelector('#foto-galeria'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
@@ -17,7 +22,7 @@ export default async ({ ir, js, captura, clic, escribir, esperar, intro }) => {
   await esperar(800);
   await escribir('#p-nombre', 'Lavadora Bosch Serie 6');
   await escribir('#p-tienda', 'Electro Pérez');
-  await escribir('#p-fecha', '2025-03-12');
+  await escribir('#p-fecha', LAVADORA);
   await escribir('#p-precio', '449');
   // Pulsar Intro en un campo no puede cerrar el formulario (antes lo cerraba sin guardar y se perdía todo).
   await intro('#p-nombre'); await intro('#p-precio');
@@ -27,7 +32,7 @@ export default async ({ ir, js, captura, clic, escribir, esperar, intro }) => {
   await js("document.querySelector('#dlg-producto').close('guardar')");
   await esperar(800);
   // Otros dos sin foto: uno que termina pronto y otro caducado
-  for (const [n, t, f] of [['Auriculares Sony WH-1000', 'Amazon', '2024-01-10'], ['Móvil Samsung A52', 'Phone House', '2021-06-01']]) {
+  for (const [n, t, f] of [['Auriculares Sony WH-1000', 'Amazon', AURICULARES], ['Móvil Samsung A52', 'Phone House', '2021-06-01']]) {
     await clic('#btn-nuevo');
     await escribir('#p-nombre', n); await escribir('#p-tienda', t); await escribir('#p-fecha', f);
     await js("document.querySelector('#dlg-producto').close('guardar')");
@@ -58,7 +63,7 @@ export default async ({ ir, js, captura, clic, escribir, esperar, intro }) => {
   await escribir('#c-nombre', 'Ana López');
   await captura('05-carta');
   const carta = await js("document.querySelector('#c-texto').value");
-  if (!carta.includes('no centrifuga') || !carta.includes('12 de marzo de 2028')) throw new Error('Carta incompleta');
+  if (!carta.includes('no centrifuga') || !carta.includes(fechaLarga(sumarMeses(LAVADORA, 36)))) throw new Error('Carta incompleta');
   await js("document.querySelector('#dlg-carta').close('cancelar')");
   // Renovaciones
   await clic('[data-vista="renovaciones"]');
