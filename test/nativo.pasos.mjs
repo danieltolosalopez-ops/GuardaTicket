@@ -92,4 +92,30 @@ export default async ({ ir, js, clic, escribir, esperar }) => {
   }
   const fotosVisibles = await js("document.querySelectorAll('#tickets .ticket[data-id]').length - document.querySelectorAll('#tickets .sin-foto').length");
   if (fotosVisibles < 3) throw new Error('Faltan fotos tras la recuperación: ' + recuperados);
+  // Se borra una renovación y, justo al cerrarse, se toca otra (o «Añadir renovación»): tiene que desaparecer
+  // la borrada (también de los avisos) y seguir la otra con sus avisos.
+  for (const tocar of ['otra', 'nueva']) {
+    await js("indexedDB.deleteDatabase('guardaticket'); localStorage.clear(); true");
+    await ir('');
+    await clic('[data-vista="renovaciones"]');
+    for (const [nombre, fecha] of [['Netflix', '2099-01-10'], ['Spotify', '2099-02-10']]) {
+      await clic('#btn-nuevo'); await escribir('#r-nombre', nombre); await escribir('#r-fecha', fecha);
+      await js("document.querySelector('#dlg-renovacion').close('guardar')");
+      await esperar(500);
+    }
+    await js(`window.confirm = () => true;
+      [...document.querySelectorAll('#renovaciones [data-id]')].find((b) => b.textContent.includes('Netflix')).click(); true`);
+    await esperar(300);
+    await js(`new Promise((r) => { const d = document.querySelector('#dlg-renovacion');
+      d.addEventListener('close', () => { ${tocar === 'otra'
+        ? "[...document.querySelectorAll('#renovaciones [data-id]')].find((b) => b.textContent.includes('Spotify')).click();"
+        : "document.querySelector('#btn-nuevo').click();"} r(true); }, { once: true }); d.close('borrar'); })`);
+    await esperar(800);
+    await js("document.querySelector('#dlg-renovacion').close('cancelar'); true");
+    await esperar(300);
+    const enPantalla = await js("[...document.querySelectorAll('#renovaciones .f-nombre')].map((e) => e.textContent).join(',')");
+    if (enPantalla !== 'Spotify') throw new Error(`Tras borrar una renovación y tocar ${tocar === 'otra' ? 'otra' : '«Añadir renovación»'} enseguida, la lista muestra: ${enPantalla}`);
+    const avisosRen = await js("JSON.parse(localStorage.getItem('__avisos') || '[]').map((a) => a.title).join(' | ')");
+    if (avisosRen.includes('Netflix') || !avisosRen.includes('Spotify')) throw new Error('Avisos equivocados tras borrar una renovación: ' + avisosRen);
+  }
 };

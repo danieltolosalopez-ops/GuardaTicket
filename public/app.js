@@ -318,12 +318,14 @@ $('#form-renovacion').addEventListener('submit', (e) => {
   if (e.submitter?.value === 'guardar' && (!fr.nombre.value.trim() || !fr.fecha.value)) { e.preventDefault(); (fr.nombre.value.trim() ? fr.fecha : fr.nombre).reportValidity(); }
 });
 dlgR.addEventListener('close', async () => {
-  if (dlgR.returnValue === 'borrar' && renEdit) {
-    if (!confirm(`¿Borrar «${renEdit.nombre}»?`)) return;
-    await db.borrar('renovaciones', renEdit.id);
-    estado.renovaciones = estado.renovaciones.filter((x) => x.id !== renEdit.id);
+  // Se lee ya: mientras se borra o se guarda, puede abrirse otra renovación (y cambiar renEdit).
+  const ren = renEdit;
+  if (dlgR.returnValue === 'borrar' && ren) {
+    if (!confirm(`¿Borrar «${ren.nombre}»?`)) return;
+    await db.borrar('renovaciones', ren.id);
+    estado.renovaciones = estado.renovaciones.filter((x) => x.id !== ren.id);
   } else if (dlgR.returnValue === 'guardar') {
-    const r = renEdit || { id: db.nuevoId() };
+    const r = ren || { id: db.nuevoId() };
     Object.assign(r, { nombre: fr.nombre.value.trim(), tipo: fr.tipo.value, proxima: fr.fecha.value, periodicidad: fr.periodo.value,
       importe: fr.importe.value === '' ? null : Number(fr.importe.value), avisarDias: Number(fr.avisar.value) });
     await db.poner('renovaciones', r);
