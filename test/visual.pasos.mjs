@@ -88,6 +88,15 @@ export default async ({ ir, js, captura, clic, escribir, esperar, intro }) => {
   if ((await js("document.querySelector('#renovaciones').textContent")).includes('Cambio cancelado')) throw new Error('Cancelar con Esc guardó la renovación');
   await clic('[data-vista="mas"]');
   await captura('07-copia', true);
+  // Copia en la web del móvil: cerrar el menú «Compartir» sin guardar no cuenta como copia hecha.
+  await js(`window.matchMedia = () => ({ matches: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: () => Promise.reject(new DOMException('Cancelado', 'AbortError')), configurable: true }); true`);
+  await clic('#btn-exportar'); await esperar(800);
+  if (!(await js("document.querySelector('#ultima-copia').textContent")).includes('Aún no')) throw new Error('Cerrar el menú Compartir sin guardar anotó la copia como hecha');
+  await js("Object.defineProperty(navigator, 'share', { value: () => Promise.resolve(), configurable: true }); true");
+  await clic('#btn-exportar'); await esperar(800);
+  if (!(await js("document.querySelector('#ultima-copia').textContent")).includes('Última copia')) throw new Error('La copia compartida no se anotó');
   // Persistencia tras recargar
   await ir('');
   const tras = await js("document.querySelectorAll('#tickets .ticket[data-id]').length");
