@@ -65,23 +65,25 @@ export async function avisoDiario({ id, titulo, texto, hora = 9, minuto = 0, act
 
 // ---------- Archivos ----------
 // Guarda o comparte un archivo de texto (o base64). En la app abre el menú "Compartir" de Android.
+// Devuelve false si el usuario cierra el menú "Compartir" sin elegir nada (no se ha guardado el archivo).
 export async function compartirArchivo({ nombre, contenido, tipo = 'text/plain', titulo = nombre }) {
   const FS = plugin('Filesystem');
   const SH = plugin('Share');
   if (FS && SH) {
     const { uri } = await FS.writeFile({ path: nombre, data: contenido, directory: 'CACHE', encoding: 'utf8' });
     await SH.share({ title: titulo, files: [uri] });
-    return;
+    return true;
   }
   const blob = new Blob([contenido], { type: tipo });
   const archivo = new File([blob], nombre, { type: tipo });
   if (navigator.canShare?.({ files: [archivo] }) && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ files: [archivo], title: titulo }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [archivo], title: titulo }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
   }
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: nombre });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
 }
 
 // Comparte un texto (por ejemplo, el resultado del juego). Devuelve 'compartido' | 'copiado' | 'cancelado'.

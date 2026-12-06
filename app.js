@@ -391,7 +391,8 @@ $('#btn-exportar').addEventListener('click', async () => {
   const fotos = await db.todos('fotos');
   const copia = { app: 'guardaticket', version: 1, fecha: new Date().toISOString(), productos: estado.productos, renovaciones: estado.renovaciones,
     fotos: await Promise.all(fotos.map(async (f) => ({ id: f.id, datos: await blobADataURL(f.blob) }))) };
-  await compartirArchivo({ nombre: `guarda-el-ticket-${hoy()}.json`, contenido: JSON.stringify(copia), tipo: 'application/json', titulo: 'Copia de Guarda el Ticket' });
+  const hecha = await compartirArchivo({ nombre: `guarda-el-ticket-${hoy()}.json`, contenido: JSON.stringify(copia), tipo: 'application/json', titulo: 'Copia de Guarda el Ticket' });
+  if (hecha === false) return; // cerró el menú «Compartir» sin guardar: no hay copia nueva
   escribir('gt.ultimaCopia', hoy()); pintarMas();
 });
 $('#importar').addEventListener('change', async (e) => {
