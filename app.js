@@ -378,7 +378,8 @@ async function reprogramarAvisos(pedir = false) {
   for (const r of estado.renovaciones) {
     const prox = proximaRenovacion(r, hoy());
     const base = numeroDe(r.id) * 10;
-    avisos.push({ id: base + 3, titulo: `${r.nombre} se renueva en ${r.avisarDias} días`, texto: `${fechaLarga(prox)}${r.importe ? `, ${euros(r.importe)}` : ''}. ${CONSEJOS[r.tipo] || ''}`.trim(), fecha: a10(sumarDias(prox, -(r.avisarDias || 7))) });
+    // Con el aviso «1 día» antes ya basta el de «Mañana se renueva» (si no, llegarían dos a la vez y uno diría «en 1 días»).
+    if ((r.avisarDias || 7) > 1) avisos.push({ id: base + 3, titulo: `${r.nombre} se renueva en ${r.avisarDias} días`, texto: `${fechaLarga(prox)}${r.importe ? `, ${euros(r.importe)}` : ''}. ${CONSEJOS[r.tipo] || ''}`.trim(), fecha: a10(sumarDias(prox, -(r.avisarDias || 7))) });
     avisos.push({ id: base + 4, titulo: `Mañana se renueva: ${r.nombre}`, texto: `${fechaLarga(prox)}${r.importe ? `, ${euros(r.importe)}` : ''}.`, fecha: a10(sumarDias(prox, -1)) });
   }
   avisos.sort((x, y) => x.fecha - y.fecha);
