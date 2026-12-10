@@ -118,4 +118,10 @@ export default async ({ ir, js, clic, escribir, esperar }) => {
     const avisosRen = await js("JSON.parse(localStorage.getItem('__avisos') || '[]').map((a) => a.title).join(' | ')");
     if (avisosRen.includes('Netflix') || !avisosRen.includes('Spotify')) throw new Error('Avisos equivocados tras borrar una renovación: ' + avisosRen);
   }
+  // Renovación con aviso «1 día» antes: un solo aviso («Mañana se renueva»), no dos a la vez y uno diciendo «en 1 días».
+  await clic('#btn-nuevo'); await escribir('#r-nombre', 'Gimnasio'); await escribir('#r-fecha', '2099-03-10');
+  await js("document.querySelector('#r-avisar').value = '1'; document.querySelector('#dlg-renovacion').close('guardar'); true");
+  await esperar(500);
+  const avisosGim = await js("JSON.parse(localStorage.getItem('__avisos') || '[]').filter((a) => a.title.includes('Gimnasio')).map((a) => a.title).join(' | ')");
+  if (avisosGim !== 'Mañana se renueva: Gimnasio') throw new Error('Avisos de una renovación con aviso 1 día antes: ' + avisosGim);
 };
